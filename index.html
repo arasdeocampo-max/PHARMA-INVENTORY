@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PIMS Demo (No Backend)</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="loginView" class="login-view">
+    <div class="login-card" role="region" aria-labelledby="loginTitle">
+      <h1 id="loginTitle">Pharmacy Inventory Management System</h1>
+      <p class="sub">Sign in to continue</p>
+      <form id="loginForm" novalidate>
+        <div class="field">
+          <label for="username">Username</label>
+          <div class="input-with-icons login-input-wrap">
+            <input id="username" name="username" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <div class="input-with-icons password-with-icons login-input-wrap">
+            <input id="loginPassword" type="password" name="password" required autocomplete="current-password" />
+            <button type="button" id="loginPasswordToggleBtn" class="input-icon-btn password-toggle-btn" aria-label="Show password (Warning: will display password on screen)" aria-pressed="false" title="Show or hide password">👁</button>
+          </div>
+        </div>
+        <p id="loginError" class="error" aria-live="polite"></p>
+        <button type="submit" class="btn primary w-full">Login</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="appView" class="app layout hidden">
+    <aside class="sidebar">
+      <h2>PIMS</h2>
+      <nav id="sidebarNav">
+        <div class="sidebar-nav-main">
+          <button data-page="dashboard" class="nav-link active">Dashboard</button>
+          <button data-page="medicines" class="nav-link">Medicines</button>
+          <button data-page="batches" class="nav-link">Batches / FEFO</button>
+          <button data-page="transactions" class="nav-link">Transactions</button>
+          <button data-page="alerts" class="nav-link">Alerts</button>
+          <button data-page="reports" class="nav-link">Reports</button>
+          <button data-page="audit" class="nav-link">Audit Trail</button>
+          <button data-page="users" class="nav-link admin-only">Users</button>
+        </div>
+
+        <div class="sidebar-utility">
+          <button data-page="settings" class="nav-link">Settings</button>
+          <button id="logoutBtn" type="button" class="btn danger w-full">Logout</button>
+        </div>
+      </nav>
+    </aside>
+
+    <main class="content main">
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">Dashboard</h1>
+          <p id="welcomeText"></p>
+        </div>
+        
+      </header>
+
+      <section id="page-dashboard" class="page active">
+        <div class="page-header">
+          <h3>Dashboard</h3>
+          <p class="page-subtitle">Overview of stock health, movement, and daily activity.</p>
+        </div>
+        <div class="grid cards">
+          <article class="card"><h3>Total Items</h3><p id="metricTotalItems">0</p></article>
+          <article class="card"><h3>Low Stock</h3><p id="metricLowStock">0</p></article>
+          <article class="card"><h3>Near Expiry</h3><p id="metricNearExpiry">0</p></article>
+          <article class="card"><h3>Expired</h3><p id="metricExpired">0</p></article>
+        </div>
+        <div class="card">
+          <h3>Recent Transactions</h3>
+          <div class="table-wrap"><table id="recentTxTable"><thead><tr><th>Date</th><th>Type</th><th>Medicine</th><th>Qty</th><th>User</th></tr></thead><tbody></tbody></table></div>
+        </div>
+
+      </section>
+
+      <section id="page-medicines" class="page">
+        <div class="page-header">
+          <h3>Medicine Masterlist</h3>
+          <p class="page-subtitle">Maintain medicine profile details, categorization, and lifecycle status.</p>
+        </div>
+        <div class="section-head">
+          <h4>Medicine Controls</h4>
+          <button id="addMedicineBtn" class="btn primary">Add Medicine</button>
+        </div>
+        <div class="filters">
+          <div class="search-field"><input id="medicineSearch" placeholder="Search code, generic, brand, packaging" /><button type="button" id="medicineSearchClear" class="search-clear" aria-label="Clear search">×</button></div>
+          <select id="medicineCategoryFilter"></select>
+          <select id="medicineRxFilter"><option value="all">All Type</option><option value="rx">Rx</option><option value="otc">OTC</option></select>
+          <select id="medicineArchiveFilter"><option value="active">Active</option><option value="all">All</option><option value="archived">Archived</option></select>
+        </div>
+        <div id="dosageChips" class="chips" aria-label="Dosage form filters">
+          <button type="button" class="chip active" data-form="all">All Forms</button>
+          <button type="button" class="chip" data-form="Tablet">Tablet</button>
+          <button type="button" class="chip" data-form="Syrup">Syrup</button>
+          <button type="button" class="chip" data-form="Gel">Gel</button>
+          <button type="button" class="chip" data-form="Vial">Vial</button>
+        </div>
+        <div class="table-wrap"><table id="medicineTable"><thead><tr><th>Code</th><th>Generic</th><th>Brand</th><th>Form</th><th>Strength</th><th>Shelf</th><th>Base Unit</th><th>Units</th><th>Rx</th><th>Status</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
+      </section>
+
+      <section id="page-batches" class="page">
+        <div class="page-header">
+          <h3>Batch & Expiry Tracking (FEFO)</h3>
+          <p class="page-subtitle">Monitor FEFO sequence, expiry risk, and lot-level inventory balances.</p>
+        </div>
+
+        <div class="grid cards batch-summary">
+          <article class="card"><h4>Total Batches</h4><p id="batchMetricTotal">0</p></article>
+          <article class="card"><h4>Expired</h4><p id="batchMetricExpired">0</p></article>
+          <article class="card"><h4>Near Expiry</h4><p id="batchMetricNear">0</p></article>
+          <article class="card"><h4>OK</h4><p id="batchMetricOk">0</p></article>
+        </div>
+
+        <div class="card batch-panel">
+          <div class="filters batch-filter-bar">
+            <div class="search-field"><input id="batchSearch" placeholder="Search medicine or batch" /><button type="button" id="batchSearchClear" class="search-clear" aria-label="Clear search">×</button></div>
+            <select id="batchStatusFilter">
+              <option value="all">All Status</option>
+              <option value="ok">OK</option>
+              <option value="near">Near Expiry</option>
+              <option value="expired">Expired</option>
+            </select>
+            <select id="batchSort">
+              <option value="fefo">FEFO (expiry asc)</option>
+              <option value="qty">Qty desc</option>
+              <option value="medicine">Medicine A-Z</option>
+            </select>
+            <label class="inline-check"><input type="checkbox" id="batchGroupToggle" checked /> Group by Medicine</label>
+            <label>Items
+              <select id="batchPageSize"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select>
+            </label>
+            <label>Medicine
+              <select id="batchMedicineFilter"></select>
+            </label>
+          </div>
+
+          <div id="batchFefoCard" class="card soft hidden">
+            <h4>Suggested FEFO Batch</h4>
+            <p id="batchFefoText" class="hint"></p>
+          </div>
+
+          <div class="batch-scroll">
+            <div id="batchResults"></div>
+          </div>
+
+          <div id="batchPagination" class="pagination"></div>
+        </div>
+      </section>
+
+      <section id="page-transactions" class="page">
+        <div class="page-header">
+          <h3>Transactions</h3>
+          <p class="page-subtitle">Process stock-in, dispense, and adjustments with full traceability.</p>
+        </div>
+        <div id="transactionsTabs" class="segmented tx-tabs" role="tablist" aria-label="Transaction tabs">
+          <button type="button" class="segment active" data-tx-tab="stock-in" aria-selected="true">Stock-In</button>
+          <button type="button" class="segment" data-tx-tab="dispense" aria-selected="false">Dispense</button>
+          <button type="button" class="segment" data-tx-tab="adjustments" aria-selected="false">Adjustments</button>
+        </div>
+
+        <div class="tx-panels">
+          <form id="stockInForm" class="card tx-form active" data-tx-panel="stock-in" novalidate>
+            <div class="tx-card-header">
+              <h4>Stock-In</h4>
+              <p class="hint">Receive incoming stock and convert boxes into base units automatically.</p>
+            </div>
+            <div class="tx-card-body">
+              <h5 class="tx-section-title">Medicine Info</h5>
+              <label>Medicine</label>
+              <div class="combo" id="stockInMedicineCombo"></div>
+              <input type="hidden" id="stockInMedicineId" name="medicineId" required />
+              <p id="stockInShelfHint" class="hint hint-compact">Shelf: -</p>
+
+              <h5 class="tx-section-title">Batch Details</h5>
+              <label for="stockInBatchNo">Batch No</label>
+              <input id="stockInBatchNo" name="batchNo" required />
+
+              <label for="stockInExpiry">Expiry Date</label>
+              <input id="stockInExpiry" name="expiryDate" type="date" required />
+
+              <h5 class="tx-section-title">Quantity</h5>
+              <label for="stockInQty">Quantity</label>
+              <input id="stockInQty" name="qty" type="number" min="1" required />
+
+              <label for="stockInUnit">Unit</label>
+              <select id="stockInUnit" name="unit"><option value="base">Base Units</option><option value="box">Boxes</option></select>
+
+              <p class="error" data-error></p>
+            </div>
+            <div class="tx-card-footer">
+              <button class="btn primary w-full">Record Stock-In</button>
+            </div>
+          </form>
+
+          <form id="dispenseForm" class="card tx-form" data-tx-panel="dispense" novalidate>
+            <div class="tx-card-header">
+              <h4>Dispense / Stock-Out</h4>
+              <p class="hint">Uses FEFO and blocks expired stock from being dispensed.</p>
+            </div>
+            <div class="tx-card-body">
+              <h5 class="tx-section-title">Medicine Info</h5>
+              <label>Medicine</label>
+              <div class="combo" id="dispenseMedicineCombo"></div>
+              <input type="hidden" id="dispenseMedicineId" name="medicineId" required />
+              <p id="dispenseShelfHint" class="hint hint-compact">Shelf: -</p>
+
+              <p id="dispenseSuggestion" class="hint hint-compact">Suggested FEFO batch: -</p>
+              <p id="dispenseMedicineDetails" class="hint hint-compact">Select a medicine to view details.</p>
+              <p id="dispenseStockDisplay" class="hint hint-compact">Current stock: -</p>
+              <p class="hint hint-compact">For Rx medicines, tick Prescription Verified before submitting.</p>
+
+              <h5 class="tx-section-title">Quantity</h5>
+              <label for="dispenseQty">Quantity</label>
+              <input id="dispenseQty" name="qty" type="number" min="1" required />
+              <label for="dispenseQtyPreset">Quick Quantity</label>
+              <select id="dispenseQtyPreset"><option value="">Select quick quantity</option></select>
+
+              <label for="dispenseUnit">Unit</label>
+              <select id="dispenseUnit" name="unit"><option value="base">Base Units</option><option value="boxes">Boxes</option></select>
+
+              <p id="dispenseUnitHelper" class="hint hint-compact">Select medicine and quantity to preview base-unit deduction.</p>
+              <p id="dispenseUnitWarning" class="error hint-compact" aria-live="polite"></p>
+
+              <label class="inline-check"><input type="checkbox" name="rxVerified" /> Prescription Verified</label>
+
+              <p class="error" data-error></p>
+            </div>
+            <div class="tx-card-footer">
+              <button class="btn primary w-full">Record Dispense</button>
+            </div>
+          </form>
+
+          <form id="adjustForm" class="card tx-form" data-tx-panel="adjustments" novalidate>
+            <div class="tx-card-header">
+              <h4>Adjustments</h4>
+              <p class="hint">Add or subtract stock for corrections, damage, and disposals.</p>
+            </div>
+            <div class="tx-card-body">
+              <h5 class="tx-section-title">Medicine Info</h5>
+              <label>Medicine</label>
+              <div class="combo" id="adjustMedicineCombo"></div>
+              <input type="hidden" id="adjustMedicineId" name="medicineId" required />
+              <p id="adjustShelfHint" class="hint hint-compact">Shelf: -</p>
+
+              <h5 class="tx-section-title">Batch Details</h5>
+              <label for="adjustReason">Reason</label>
+              <select id="adjustReason" name="reason"><option value="expired disposal">expired disposal</option><option value="damaged">damaged</option><option value="missing">missing</option><option value="correction">correction</option></select>
+
+              <label for="adjustDirection">Direction</label>
+              <select id="adjustDirection" name="direction"><option value="subtract">Subtract</option><option value="add">Add</option></select>
+
+              <h5 class="tx-section-title">Quantity</h5>
+              <label for="adjustQty">Quantity (base units)</label>
+              <input id="adjustQty" name="qty" type="number" min="1" required />
+
+              <p class="error" data-error></p>
+            </div>
+            <div class="tx-card-footer">
+              <button class="btn primary w-full">Apply Adjustment</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card report-card">
+          <div class="section-head"><h4>Transactions History</h4></div>
+          <div class="filters report-filters">
+            <div class="search-field"><input id="transactionsSearch" placeholder="Search medicine, batch, type, or date" /><button type="button" id="transactionsSearchClear" class="search-clear" aria-label="Clear search">×</button></div>
+          </div>
+          <div class="table-wrap report-scroll report-scroll-md">
+            <table id="transactionsHistoryTable"><thead><tr><th>Date</th><th>Type</th><th>Medicine</th><th>Batch</th><th>Qty (base)</th><th>User</th></tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+
+        <div class="card report-card" id="salesImportCard">
+          <div class="section-head"><h4>Import Sales</h4></div>
+          <div class="filters report-filters">
+            <input id="salesFileInput" type="file" accept=".csv,text/csv" />
+            <button id="salesRevalidateBtn" class="btn" type="button">Re-Validate</button>
+            <button id="salesApplyBtn" class="btn primary" type="button" disabled>Apply to Inventory</button>
+            <button id="salesExportErrorsBtn" class="btn" type="button">Export Errors CSV</button>
+          </div>
+          <p id="salesImportSummary" class="hint">Total: 0 | Valid: 0 | Invalid: 0</p>
+          <div class="table-wrap report-scroll report-scroll-md">
+            <table id="salesImportTable">
+              <thead><tr><th>#</th><th>Date</th><th>Receipt No</th><th>Medicine (Code/Name)</th><th>Quantity</th><th>Unit</th><th>Batch No</th><th>Status</th><th>Error</th></tr></thead>
+              <tbody><tr><td colspan="9">Upload a CSV to preview sales rows.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      
+
+        <div class="card report-card stockin-log-card">
+          <div class="section-head"><h4>Stock-In History / Receiving Log</h4><button id="exportStockInLog" class="btn">Export CSV</button></div>
+          <div class="filters report-filters sticky-subbar">
+            <div class="search-field"><input id="stockInLogSearch" placeholder="Search medicine code/name or batch" /><button type="button" id="stockInLogSearchClear" class="search-clear" aria-label="Clear search">×</button></div>
+            <input id="stockInLogFrom" type="date" />
+            <input id="stockInLogTo" type="date" />
+            <select id="stockInLogPageSize"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select>
+          </div>
+          <div class="table-wrap report-scroll report-scroll-md stockin-log-scroll">
+            <table id="stockInLogTable">
+              <thead><tr><th>Date/Time</th><th>Medicine</th><th>Batch No</th><th>Expiry Date</th><th>Qty (input) + Unit</th><th>Qty Added (base units)</th><th>User</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div id="stockInLogPagination" class="pagination"></div>
+        </div>
+      </section>
+
+      <section id="page-alerts" class="page">
+        <div class="page-header">
+          <h3>Alerts</h3>
+          <p class="page-subtitle">Review low-stock and expiry signals requiring immediate action.</p>
+        </div>
+        <div class="grid cards alerts-summary">
+          <article class="card"><h4>Low Stock Medicines</h4><p id="alertMetricLow">0</p></article>
+          <article class="card"><h4>Near Expiry Medicines</h4><p id="alertMetricNear">0</p></article>
+          <article class="card"><h4>Expired Medicines</h4><p id="alertMetricExpired">0</p></article>
+        </div>
+
+        <div class="card alerts-panel">
+          <div class="filters alerts-filters">
+            <div class="search-field"><input id="alertsSearch" placeholder="Search medicine name or code" /><button type="button" id="alertsSearchClear" class="search-clear" aria-label="Clear search">×</button></div>
+            <select id="alertsFormFilter">
+              <option value="all">All dosage forms</option>
+              <option value="Tablet">Tablet</option>
+              <option value="Capsule">Capsule</option>
+              <option value="Syrup">Syrup</option>
+              <option value="Suspension">Suspension</option>
+              <option value="Gel">Gel</option>
+              <option value="Cream">Cream</option>
+              <option value="Ointment">Ointment</option>
+              <option value="Vial">Vial</option>
+              <option value="Ampoule">Ampoule</option>
+              <option value="Drops">Drops</option>
+            </select>
+            <label class="inline-check"><input type="checkbox" id="alertsCriticalOnly" /> Show only critical</label>
+          </div>
+
+          <div class="segmented" id="alertsTabs" role="tablist" aria-label="Alert type tabs">
+            <button type="button" class="segment active" data-tab="lowStock" role="tab" aria-selected="true">Low Stock</button>
+            <button type="button" class="segment" data-tab="nearExpiry" role="tab" aria-selected="false">Near Expiry</button>
+            <button type="button" class="segment" data-tab="expired" role="tab" aria-selected="false">Expired</button>
+          </div>
+
+          <div class="table-wrap alerts-table-wrap">
+            <table id="alertsTable">
+              <thead>
+                <tr>
+                  <th>Medicine</th>
+                  <th>Form</th>
+                  <th>Remaining</th>
+                  <th>Threshold</th>
+                  <th>Batch Count</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-reports" class="page">
+        <div class="page-header">
+          <h3>Reports</h3>
+          <p class="page-subtitle">Analyze stock status, movement trends, and replenishment priorities.</p>
+        </div>
+        <div class="card report-card">
+          <div class="section-head"><h4>Stock Status Report</h4><div class="action-group"><button id="exportStockStatus" class="btn">Export CSV</button><button id="printStockStatus" class="btn" type="button">Print</button></div></div>
+          <div class="filters report-filters sticky-subbar">
+            <div class="search-field"><input id="stockStatusSearch" placeholder="Search code or medicine" /><button type="button" id="stockStatusSearchClear" class="search-clear" aria-label="Clear search">×</button></div>
+            <select id="stockStatusFilter"><option value="all">All Status</option><option value="ok">OK</option><option value="low">Low Stock</option></select>
+            <select id="stockStatusPageSize"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select>
+          </div>
+          <div class="table-wrap report-scroll report-scroll-lg"><table id="stockStatusTable"><thead><tr><th>Code</th><th>Medicine</th><th>Total Base Units</th><th>Reorder Point</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+          <div id="stockStatusPagination" class="pagination"></div>
+        </div>
+        <div class="grid split-2">
+          <div class="card expiry-timeline-card">
+            <div class="expiry-timeline-head">
+              <h4>Expiry Timeline</h4>
+              <p>Batches by days-to-expiry</p>
+            </div>
+            <div id="expiryTimeline" class="expiry-timeline" aria-live="polite"></div>
+          </div>
+          <div class="card report-card">
+            <div class="section-head"><h4>Stock Movement</h4><div class="action-group"><button id="exportMovement" class="btn">Export CSV</button><button id="printMovement" class="btn" type="button">Print</button></div></div>
+            <div class="filters compact sticky-subbar movement-filters">
+              <input type="date" id="movementStart" />
+              <input type="date" id="movementEnd" />
+              <select id="movementType"><option value="all">All</option><option value="stock-in">Stock-In</option><option value="dispense">Dispense</option><option value="adjustment">Adjustment</option></select>
+              <select id="movementPageSize"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select>
+              <button id="applyMovementFilter" class="btn">Apply</button>
+            </div>
+            <div class="table-wrap report-scroll report-scroll-md"><table id="movementTable"><thead><tr><th>Date</th><th>Type</th><th>Medicine</th><th>Batch</th><th>Qty</th><th>User</th></tr></thead><tbody></tbody></table></div>
+            <div id="movementPagination" class="pagination"></div>
+          </div>
+        </div>
+
+        <div class="card report-card">
+          <div class="section-head"><h4>Reorder List</h4></div>
+          <div class="filters report-filters reorder-controls">
+            <label class="inline-check"><input type="checkbox" id="reorderLowStockOnly" checked /> Low stock only</label>
+            <label class="inline-check"><input type="checkbox" id="reorderIncludeNearExpiry" checked /> Include near-expiry risk</label>
+            <button id="exportReorderList" class="btn" type="button">Export CSV</button>
+            <button id="printReorderList" class="btn" type="button">Print</button>
+          </div>
+          <div class="table-wrap report-scroll report-scroll-md">
+            <table id="reorderTable">
+              <thead>
+                <tr><th>Medicine Name</th><th>Available Stock (base units)</th><th>Reorder Level</th><th>Suggested Reorder Qty</th><th>Reason</th><th>Shelf Location</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-audit" class="page">
+        <div class="page-header">
+          <h3>Audit Trail</h3>
+          <p class="page-subtitle">Track user accountability and system-level activity history.</p>
+        </div>
+        <div class="card report-card">
+          <div class="table-wrap"><table id="auditTable"><thead><tr><th>Timestamp</th><th>User</th><th>Role</th><th>Action</th><th>Details</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="page-users" class="page admin-only-content">
+        <div class="page-header">
+          <h3>User Management (Demo)</h3>
+          <p class="page-subtitle">Manage access roles and account availability for team operations.</p>
+        </div>
+        <div class="section-head">
+          <h4>User Controls</h4>
+          <button id="addUserBtn" class="btn primary">Add User</button>
+        </div>
+
+        <div class="grid cards users-summary">
+          <article class="card"><h4>Total Users</h4><p id="userMetricTotal">0</p></article>
+          <article class="card"><h4>Admin Users</h4><p id="userMetricAdmin">0</p></article>
+          <article class="card"><h4>Staff Users</h4><p id="userMetricStaff">0</p></article>
+          <article class="card"><h4>Active vs Disabled</h4><p id="userMetricStatus">0 / 0</p></article>
+        </div>
+
+        <div class="card report-card">
+          <div class="table-wrap"><table id="userTable"><thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
+        </div>
+
+        <div class="card role-explainer">
+          <h4>Role Access Guide</h4>
+          <ul class="list">
+            <li><strong>Admin</strong>: full access to users, settings, inventory modules, transactions, and reports.</li>
+            <li><strong>Staff</strong>: operational access only (transactions and inventory viewing).</li>
+          </ul>
+          <p class="hint"><strong>Accountability:</strong> All user actions are recorded in the Audit Trail module.</p>
+        </div>
+      </section>
+
+      <section id="page-settings" class="page">
+        <div class="page-header">
+          <h3>Settings</h3>
+          <p class="page-subtitle">Configure profile preferences and administrative system behavior.</p>
+        </div>
+
+        <div class="grid split-2">
+          <article class="card">
+            <h4>Profile</h4>
+            <p class="hint">Used for account and notifications.</p>
+            <form id="profileForm" novalidate>
+              <label>Display Name
+                <input name="displayName" required />
+              </label>
+              <label>Email
+                <input name="email" type="email" required />
+              </label>
+
+              <details class="profile-advanced">
+                <summary>Preferences (Advanced)</summary>
+                <label>Phone
+                  <input name="phone" />
+                </label>
+                <label>Default Transaction View
+                  <select name="defaultTxn">
+                    <option value="stock-in">stock-in</option>
+                    <option value="dispense">dispense</option>
+                    <option value="adjustments">adjustments</option>
+                  </select>
+                </label>
+                <label>Default Unit
+                  <select name="defaultUnit">
+                    <option value="Base Units">Base Units</option>
+                    <option value="Box">Box</option>
+                  </select>
+                </label>
+                <label>Near-Expiry Threshold Days
+                  <input name="nearExpiryDays" type="number" min="1" max="365" required />
+                </label>
+              </details>
+
+              <p class="error" data-profile-error></p>
+              <div class="profile-actions">
+                <button class="btn primary" id="saveProfileBtn" disabled>Save</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card">
+            <h4>Security (Change Password)</h4>
+            <p class="hint">Password update flow placeholder for this static demo.</p>
+            <button class="btn" type="button" disabled>Change Password (Coming Soon)</button>
+          </article>
+        </div>
+
+        <div class="card admin-only-content">
+          <h4>System (Admin Only)</h4>
+          <form id="settingsForm" novalidate>
+            <label>Near expiry warning days
+              <input type="number" name="warningDays" min="1" required />
+            </label>
+            <label><input type="checkbox" name="requireRxVerification" /> Require prescription verification for Rx items</label>
+            <label>Categories (comma separated)
+              <textarea name="categories" rows="3"></textarea>
+            </label>
+            <p class="error" data-error></p>
+            <button class="btn primary">Save Settings</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="medicineModal" aria-labelledby="medicineModalTitle">
+    <form method="dialog" id="medicineForm" novalidate>
+      <h3 id="medicineModalTitle">Medicine</h3>
+      <input type="hidden" name="id" />
+      <div class="grid split-2">
+        <label>Code<input name="code" required /></label>
+        <label>Generic Name<input name="genericName" required /></label>
+        <label>Brand Name<input name="brandName" required /></label>
+        <label>Category<input name="category" required /></label>
+        <label>Dosage Form<select name="dosageForm"></select></label>
+        <label>Route<select name="route"></select></label>
+        <label>Shelf Location<input name="shelfLocation" placeholder="e.g., Aisle 2 / Shelf B / Bin 3" /></label>
+        <label>Base Unit
+          <select name="baseUnit">
+            <option value="tablet">tablet</option>
+            <option value="capsule">capsule</option>
+            <option value="mL">mL</option>
+            <option value="g">g</option>
+            <option value="piece">piece</option>
+          </select>
+        </label>
+        <label>Pack Size<input name="packSize" type="number" min="1" required /></label>
+        <label>Reorder Level Boxes<input name="reorderLevelBoxes" type="number" min="0" required /></label>
+      </div>
+
+      <div id="dosageSolid" class="grid split-2 dosage-block">
+        <label>Strength Value<input name="strengthValue" type="number" step="any" /></label>
+        <label>Strength Unit
+          <select name="strengthUnit">
+            <option value="mg">mg</option><option value="g">g</option><option value="mcg">mcg</option>
+            <option value="mg/mL">mg/mL</option><option value="IU/mL">IU/mL</option>
+            <option value="%">%</option><option value="mg/g">mg/g</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="dosageLiquid" class="grid split-2 dosage-block hidden">
+        <label>Volume Value<input name="volumeValue" type="number" step="any" /></label>
+        <label>Volume Unit<select name="volumeUnit"><option value="">-</option><option value="mL">mL</option><option value="L">L</option></select></label>
+        <label>Concentration Text<input name="concentrationText" placeholder="e.g. 125mg/5mL" /></label>
+      </div>
+
+      <div id="dosageTopical" class="dosage-block hidden card soft">
+        <p class="hint">Topicals should use baseUnit=g and strength unit %, mg/g, or g.</p>
+      </div>
+
+      <div id="dosageInjectable" class="dosage-block hidden card soft">
+        <p class="hint">Injectables must use route=Injection, baseUnit=mL, volume in mL, and strength unit mg/mL or IU/mL.</p>
+      </div>
+
+      <label>Packaging Text<input name="packagingText" placeholder="e.g. Box of 100 tablets" /></label>
+      <label><input type="checkbox" name="rxRequired" /> Rx Required</label>
+      <p class="error" data-error></p>
+      <div class="modal-actions">
+        <button value="cancel" class="btn">Cancel</button>
+        <button value="default" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+
+  <dialog id="alertsBatchModal" aria-labelledby="alertsBatchModalTitle">
+    <div class="modal-head">
+      <h3 id="alertsBatchModalTitle">Affected Batches</h3>
+    </div>
+    <div class="table-wrap">
+      <table id="alertsBatchTable">
+        <thead><tr><th>Batch No</th><th>Expiry Date</th><th>Days Left</th><th>Qty (base)</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="closeAlertsBatchModal">Close</button>
+    </div>
+  </dialog>
+
+
+  <dialog id="userModal" aria-labelledby="userModalTitle">
+    <form method="dialog" id="userForm" novalidate>
+      <h3 id="userModalTitle">Add User</h3>
+      <input type="hidden" name="id" />
+      <label>Username<input name="username" required /></label>
+      <label>Role
+        <select name="role"><option value="admin">Admin</option><option value="staff">Staff</option></select>
+      </label>
+      <label>Temporary Password (for new user)<input name="password" /></label>
+      <p class="error" data-error></p>
+      <div class="modal-actions">
+        <button value="cancel" class="btn">Cancel</button>
+        <button value="default" class="btn primary">Save User</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
